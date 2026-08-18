@@ -6,7 +6,8 @@ from email.mime.multipart import MIMEMultipart
 from flask import Flask, render_template, request, redirect, url_for, session, Response
 from flask_sqlalchemy import SQLAlchemy
 
-app = Flask(__name__)
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+app = Flask(__name__, template_folder=os.path.join(BASE_DIR, 'templates'))
 app.secret_key = os.environ.get('SECRET_KEY', 'stocksense_secure_secret_key')
 
 # Configure Cloud Database (Neon PostgreSQL by default)
@@ -39,9 +40,12 @@ class Product(db.Model):
     def __repr__(self):
         return f'<Product {self.name}>'
 
-# Create database tables within application context
+# Create database tables safely within application context
 with app.app_context():
-    db.create_all()
+    try:
+        db.create_all()
+    except Exception as e:
+        print(f"Database initialization note: {e}")
 
 
 # --- HELPER FUNCTION: LOW-STOCK EMAIL ALERT ---
