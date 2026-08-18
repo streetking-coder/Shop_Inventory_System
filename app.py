@@ -12,11 +12,14 @@ app.secret_key = os.environ.get('SECRET_KEY', 'stocksense_secure_secret_key')
 
 # Configure Cloud Database (Neon PostgreSQL by default)
 NEON_DATABASE_URL = "postgresql://neondb_owner:npg_KtdB5pygenz7@ep-shiny-tooth-b3pw20dw-pooler.c-4.ap-southeast-1.aws.neon.tech/neondb?sslmode=require"
-db_url = os.environ.get('DATABASE_URL', NEON_DATABASE_URL)
-if db_url.startswith("postgres://"):
-    db_url = db_url.replace("postgres://", "postgresql://", 1)
+raw_db_url = os.environ.get('DATABASE_URL', NEON_DATABASE_URL).strip().strip('"').strip("'")
+if raw_db_url.startswith("postgres://"):
+    raw_db_url = raw_db_url.replace("postgres://", "postgresql://", 1)
 
-app.config['SQLALCHEMY_DATABASE_URI'] = db_url
+if "?" not in raw_db_url and "sqlite" not in raw_db_url:
+    raw_db_url += "?sslmode=require"
+
+app.config['SQLALCHEMY_DATABASE_URI'] = raw_db_url
 
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
@@ -40,10 +43,33 @@ class Product(db.Model):
     def __repr__(self):
         return f'<Product {self.name}>'
 
-# Create database tables safely within application context
+INITIAL_PRODUCTS = [
+    {"name": "Logitech Wireless Mouse", "category": "Electronics", "price": 899.0, "quantity": 14},
+    {"name": "HP v236w 64GB Flash Drive", "category": "Electronics", "price": 480.0, "quantity": 22},
+    {"name": "Boat Rockerz Headphones", "category": "Electronics", "price": 1499.0, "quantity": 8},
+    {"name": "American Tourister Backpack", "category": "Accessories", "price": 2199.0, "quantity": 8},
+    {"name": "Wildcraft Water Bottle 1L", "category": "Accessories", "price": 399.0, "quantity": 3},
+    {"name": "Amul Dark Chocolate Bar", "category": "Packaged Food", "price": 110.0, "quantity": 7},
+    {"name": "Ray-Ban Wayfarer Sunglasses", "category": "Accessories", "price": 3499.0, "quantity": 10},
+    {"name": "Skybags Laptop Sleeve", "category": "Accessories", "price": 599.0, "quantity": 15},
+    {"name": "Fastrack Casual Watch", "category": "Accessories", "price": 1299.0, "quantity": 8},
+    {"name": "Type-C Fast Charging Cable", "category": "Electronics", "price": 299.0, "quantity": 20},
+    {"name": "Mechanical Gaming Keyboard", "category": "Electronics", "price": 2499.0, "quantity": 6},
+    {"name": "Mi 10000Mah Power Bank", "category": "Electronics", "price": 1299.0, "quantity": 26},
+    {"name": "Jbl Go 4 Portable Bluetooth Speaker", "category": "Electronics", "price": 4999.0, "quantity": 5},
+    {"name": "Oneplus Nord Buds", "category": "Electronics", "price": 2299.0, "quantity": 18},
+    {"name": "Cadbury Dairy Milk Silk (150G)", "category": "Snacks & Sweets", "price": 175.0, "quantity": 34},
+]
+
+# Create database tables and auto-seed if empty
 with app.app_context():
     try:
         db.create_all()
+        if Product.query.count() == 0:
+            for item in INITIAL_PRODUCTS:
+                db.session.add(Product(**item))
+            db.session.commit()
+            print("Auto-seeded 15 initial inventory products into database.")
     except Exception as e:
         print(f"Database initialization note: {e}")
 
@@ -76,6 +102,24 @@ def send_low_stock_alert(product_name, current_quantity):
 
 
 # --- ROUTES ---
+
+@app.route('/status')
+def status_check():
+    try:
+        count = Product.query.count()
+        products = [p.name for p in Product.query.limit(5).all()]
+        return {
+            "status": "healthy",
+            "database_connected": True,
+            "total_products": count,
+            "sample_products": products
+        }, 200
+    except Exception as e:
+        return {
+            "status": "error",
+            "database_connected": False,
+            "error_details": str(e)
+        }, 500
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
