@@ -9,17 +9,13 @@ from flask_sqlalchemy import SQLAlchemy
 app = Flask(__name__)
 app.secret_key = os.environ.get('SECRET_KEY', 'stocksense_secure_secret_key')
 
-# Configure SQLite / Cloud Database
-if os.environ.get('DATABASE_URL'):
-    db_url = os.environ.get('DATABASE_URL')
-    if db_url.startswith("postgres://"):
-        db_url = db_url.replace("postgres://", "postgresql://", 1)
-    app.config['SQLALCHEMY_DATABASE_URI'] = db_url
-elif os.environ.get('VERCEL'):
-    # Vercel serverless environment has a read-only filesystem except /tmp
-    app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:////tmp/inventory.db'
-else:
-    app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///inventory.db'
+# Configure Cloud Database (Neon PostgreSQL by default)
+NEON_DATABASE_URL = "postgresql://neondb_owner:npg_KtdB5pygenz7@ep-shiny-tooth-b3pw20dw-pooler.c-4.ap-southeast-1.aws.neon.tech/neondb?sslmode=require"
+db_url = os.environ.get('DATABASE_URL', NEON_DATABASE_URL)
+if db_url.startswith("postgres://"):
+    db_url = db_url.replace("postgres://", "postgresql://", 1)
+
+app.config['SQLALCHEMY_DATABASE_URI'] = db_url
 
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
