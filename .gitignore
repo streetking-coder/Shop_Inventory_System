@@ -1,0 +1,25 @@
+# Python virtual environment
+venv/
+env/
+.venv/
+
+# Byte-compiled / optimized files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Local database and instance data
+instance/
+*.db
+*.sqlite3
+
+# Vercel deployment cache
+.vercel/
+
+# Environment variables
+.env
+.env.*
+
+# IDE configs
+.vscode/
+.idea/
